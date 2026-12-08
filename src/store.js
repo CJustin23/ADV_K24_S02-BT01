@@ -1,8 +1,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 
-// Đường dẫn tương đối cho gọn
-const DATA_FILE = 'todos.json';
+const DATA_FILE = path.join(__dirname, '..', 'todos.json');
 
 function load() {
   if (!fs.existsSync(DATA_FILE)) return { nextId: 1, tasks: [] };
