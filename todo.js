@@ -1,0 +1,222 @@
+'use strict';
+
+const fs = require('node:fs');
+const path = require('node:path');
+
+const DATA_FILE = path.join(__dirname, 'todos.json');
+
+/**
+ * Print a single-line error reason to stderr and exit with code 1.
+ * @param {string} message
+ */
+function fail(message) {
+  const singleLine = String(message).replace(/[\r\n]+/g, ' ').trim();
+  console.error(singleLine);
+  process.exit(1);
+}
+
+/**
+ * Create an empty todo store.
+ * @returns {{ nextId: number, todos: Array<{ id: number, title: string, done: boolean }> }}
+ */
+function createEmptyStore() {
+  return { nextId: 1, todos: [] };
+}
+
+/**
+ * Validate parsed store object from disk.
+ * @param {unknown} raw
+ * @returns {{ nextId: number, todos: Array<{ id: number, title: string, done: boolean }> }}
+ */
+function validateStore(raw) {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+    throw new Error('Dữ liệu trong todos.json không hợp lệ.');
+  }
+
+  const { nextId, todos } = raw;
+  if (!Array.isArray(todos)) {
+    throw new Error('Danh sách việc trong todos.json không hợp lệ.');
+  }
+  if (!Number.isSafeInteger(nextId) || nextId < 1) {
+    throw new Error('Giá trị nextId trong todos.json không hợp lệ.');
+  }
+
+  let maxId = 0;
+  for (const item of todos) {
+    if (
+      !item ||
+      typeof item !== 'object' ||
+      !Number.isSafeInteger(item.id) ||
+      item.id < 1 ||
+      typeof item.title !== 'string' ||
+      item.title.trim() === '' ||
+      typeof item.done !== 'boolean'
+    ) {
+      throw new Error('Mục việc trong todos.json không hợp lệ.');
+    }
+    if (item.id > maxId) {
+      maxId = item.id;
+    }
+  }
+
+  return {
+    nextId: Math.max(nextId, maxId + 1),
+    todos,
+  };
+}
+
+/**
+ * Load store from todos.json located next to todo.js.
+ * @returns {{ nextId: number, todos: Array<{ id: number, title: string, done: boolean }> }}
+ */
+function loadStore() {
+  let content;
+  try {
+    content = fs.readFileSync(DATA_FILE, 'utf8');
+  } catch (err) {
+    if (err && err.code === 'ENOENT') {
+      return createEmptyStore();
+    }
+    fail(`Không thể đọc tệp dữ liệu: ${err.message}`);
+  }
+
+  try {
+    const parsed = JSON.parse(content);
+    return validateStore(parsed);
+  } catch (err) {
+    fail(`Tệp todos.json bị lỗi: ${err.message}`);
+  }
+}
+
+/**
+ * Persist store to todos.json located next to todo.js.
+ * @param {{ nextId: number, todos: Array<{ id: number, title: string, done: boolean }> }} store
+ */
+function saveStore(store) {
+  try {
+    fs.writeFileSync(DATA_FILE, `${JSON.stringify(store, null, 2)}\n`, 'utf8');
+  } catch (err) {
+    fail(`Không thể ghi tệp dữ liệu: ${err.message}`);
+  }
+}
+
+/**
+ * Parse a positive integer task ID from a CLI argument.
+ * @param {string} raw
+ * @returns {number}
+ */
+function parseTaskId(raw) {
+  if (!/^\d+$/.test(raw)) {
+    fail(`Số việc không hợp lệ: ${raw}`);
+  }
+  const id = Number(raw);
+  if (!Number.isSafeInteger(id) || id < 1) {
+    fail(`Số việc không hợp lệ: ${raw}`);
+  }
+  return id;
+}
+
+/**
+ * Handle the `add "<tên việc>"` command.
+ * @param {string[]} args
+ */
+function handleAdd(args) {
+  if (args.length === 0) {
+    fail('Thiếu tên việc.');
+  }
+  if (args.length > 1) {
+    fail('Lệnh add chỉ nhận đúng 1 tên việc.');
+  }
+
+  const title = args[0].trim();
+  if (!title) {
+    fail('Tên việc không được rỗng.');
+  }
+
+  const store = loadStore();
+  const todo = {
+    id: store.nextId,
+    title,
+    done: false,
+  };
+  store.todos.push(todo);
+  store.nextId += 1;
+  saveStore(store);
+
+  console.log(`Đã thêm #${todo.id}: ${todo.title}`);
+}
+
+/**
+ * Handle the `list` command.
+ * @param {string[]} args
+ */
+function handleList(args) {
+  if (args.length > 0) {
+    fail('Lệnh list không nhận thêm tham số.');
+  }
+
+  const store = loadStore();
+  if (store.todos.length === 0) {
+    console.log('Chưa có việc nào.');
+    return;
+  }
+
+  const sorted = [...store.todos].sort((a, b) => a.id - b.id);
+  for (const todo of sorted) {
+    const mark = todo.done ? 'x' : ' ';
+    console.log(`#${todo.id} [${mark}] ${todo.title}`);
+  }
+}
+
+/**
+ * Handle the `done <số>` command (idempotent for already completed tasks).
+ * @param {string[]} args
+ */
+function handleDone(args) {
+  if (args.length === 0) {
+    fail('Thiếu số việc cần đánh dấu xong.');
+  }
+  if (args.length > 1) {
+    fail('Lệnh done chỉ nhận đúng 1 số việc.');
+  }
+
+  const id = parseTaskId(args[0]);
+  const store = loadStore();
+  const todo = store.todos.find((item) => item.id === id);
+  if (!todo) {
+    fail(`Không tìm thấy việc #${id}.`);
+  }
+
+  if (!todo.done) {
+    todo.done = true;
+    saveStore(store);
+  }
+
+  console.log(`Đã xong #${todo.id}: ${todo.title}`);
+}
+
+/**
+ * CLI entry point.
+ */
+function main() {
+  const [command, ...args] = process.argv.slice(2);
+  if (!command) {
+    fail('Thiếu lệnh. Hãy dùng: add, list hoặc done.');
+  }
+
+  switch (command) {
+    case 'add':
+      handleAdd(args);
+      break;
+    case 'list':
+      handleList(args);
+      break;
+    case 'done':
+      handleDone(args);
+      break;
+    default:
+      fail(`Lệnh không hợp lệ: ${command}. Hãy dùng: add, list hoặc done.`);
+  }
+}
+
+main();
