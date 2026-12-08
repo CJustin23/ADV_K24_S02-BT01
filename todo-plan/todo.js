@@ -117,6 +117,19 @@ function parseTaskId(raw) {
 }
 
 /**
+ * Parse and validate a non-empty task title from a CLI argument.
+ * @param {string} raw
+ * @returns {string}
+ */
+function parseTitle(raw) {
+  const title = raw.trim();
+  if (!title) {
+    fail('Tên việc không được rỗng.');
+  }
+  return title;
+}
+
+/**
  * Handle the `add "<tên việc>"` command.
  * @param {string[]} args
  */
@@ -128,10 +141,7 @@ function handleAdd(args) {
     fail('Lệnh add chỉ nhận đúng 1 tên việc.');
   }
 
-  const title = args[0].trim();
-  if (!title) {
-    fail('Tên việc không được rỗng.');
-  }
+  const title = parseTitle(args[0]);
 
   const store = loadStore();
   const todo = {
@@ -196,12 +206,43 @@ function handleDone(args) {
 }
 
 /**
+ * Handle the `rename <số> "<tên mới>"` command.
+ * @param {string[]} args
+ */
+function handleRename(args) {
+  if (args.length === 0) {
+    fail('Thiếu số việc và tên mới.');
+  }
+  if (args.length === 1) {
+    fail('Thiếu tên việc mới.');
+  }
+  if (args.length > 2) {
+    fail('Lệnh rename chỉ nhận đúng số việc và 1 tên mới.');
+  }
+
+  const id = parseTaskId(args[0]);
+  const newTitle = parseTitle(args[1]);
+  const store = loadStore();
+  const todo = store.todos.find((item) => item.id === id);
+  if (!todo) {
+    fail(`Không tìm thấy việc #${id}.`);
+  }
+
+  if (todo.title !== newTitle) {
+    todo.title = newTitle;
+    saveStore(store);
+  }
+
+  console.log(`Đã đổi tên #${todo.id}: ${todo.title}`);
+}
+
+/**
  * CLI entry point.
  */
 function main() {
   const [command, ...args] = process.argv.slice(2);
   if (!command) {
-    fail('Thiếu lệnh. Hãy dùng: add, list hoặc done.');
+    fail('Thiếu lệnh. Hãy dùng: add, list, done hoặc rename.');
   }
 
   switch (command) {
@@ -214,8 +255,11 @@ function main() {
     case 'done':
       handleDone(args);
       break;
+    case 'rename':
+      handleRename(args);
+      break;
     default:
-      fail(`Lệnh không hợp lệ: ${command}. Hãy dùng: add, list hoặc done.`);
+      fail(`Lệnh không hợp lệ: ${command}. Hãy dùng: add, list, done hoặc rename.`);
   }
 }
 
