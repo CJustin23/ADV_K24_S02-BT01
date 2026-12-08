@@ -274,17 +274,41 @@ function handleRename(args) {
   console.log(`Đã đổi tên #${item.id}: ${item.title}`);
 }
 
+/**
+ * Delete an existing todo item by id without reusing its id.
+ * @param {string[]} args
+ */
+function handleDelete(args) {
+  if (args.length !== 1) {
+    fail('Vui lòng truyền đúng một số thứ tự việc.');
+  }
+
+  const id = parseTodoId(args[0]);
+
+  const data = loadData();
+  const index = data.items.findIndex((entry) => entry.id === id);
+  if (index === -1) {
+    fail(`Không tìm thấy việc #${id}.`);
+  }
+
+  const [removed] = data.items.splice(index, 1);
+  saveData(data);
+
+  console.log(`Đã xóa #${removed.id}: ${removed.title}`);
+}
+
 const COMMANDS = {
   add: handleAdd,
   list: handleList,
   done: handleDone,
   rename: handleRename,
+  delete: handleDelete,
 };
 
 function main() {
   const [command, ...rest] = process.argv.slice(2);
   if (!command) {
-    fail('Thiếu lệnh. Dùng: add, list, done, hoặc rename.');
+    fail('Thiếu lệnh. Dùng: add, list, done, rename, hoặc delete.');
   }
 
   const handler = COMMANDS[command];
