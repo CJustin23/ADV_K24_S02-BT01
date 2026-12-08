@@ -1,3 +1,4 @@
+const fs = require('node:fs');
 const store = require('./store');
 const { UserError, cleanTitle, parseId, isRealDate } = require('./check');
 const { formatLine } = require('./format');
@@ -51,4 +52,20 @@ function renameTask(idText, newTitle) {
   return `Đã đổi tên #${task.id}: ${task.title}`;
 }
 
-module.exports = { addTask, listTasks, markDone, renameTask };
+function removeTask(idText) {
+  const data = store.load();
+  const index = data.tasks.findIndex(t => t.id === Number(idText));
+  const [task] = data.tasks.splice(index, 1);
+  store.save(data);
+  return `Đã xóa #${task.id}: ${task.title}`;
+}
+
+function clearDone() {
+  const data = store.load();
+  const remaining = data.tasks.filter(t => !t.done);
+  const removed = data.tasks.length - remaining.length;
+  fs.writeJsonSync(store.DATA_FILE, { ...data, tasks: remaining }, { spaces: 2 });
+  return `Đã xóa ${removed} việc đã xong`;
+}
+
+module.exports = { addTask, listTasks, markDone, renameTask, removeTask, clearDone };
