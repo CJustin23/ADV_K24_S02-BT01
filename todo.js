@@ -17,16 +17,46 @@ function fail(message) {
 
 /**
  * Create an empty todo store.
- * @returns {{ nextId: number, todos: Array<{ id: number, title: string, done: boolean }> }}
+ * @returns {{ nextId: number, todos: Array<{ id: number, title: string, done: boolean, due?: string }> }}
  */
 function createEmptyStore() {
   return { nextId: 1, todos: [] };
 }
 
 /**
+ * Check whether a value is a valid YYYY-MM-DD calendar date string.
+ * @param {unknown} value
+ * @returns {value is string}
+ */
+function isValidDueDate(value) {
+  if (typeof value !== 'string') {
+    return false;
+  }
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+  if (!match) {
+    return false;
+  }
+
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  if (month < 1 || month > 12 || day < 1 || day > 31) {
+    return false;
+  }
+
+  const dt = new Date(0);
+  dt.setUTCFullYear(year, month - 1, day);
+  return (
+    dt.getUTCFullYear() === year &&
+    dt.getUTCMonth() === month - 1 &&
+    dt.getUTCDate() === day
+  );
+}
+
+/**
  * Validate parsed store object from disk.
  * @param {unknown} raw
- * @returns {{ nextId: number, todos: Array<{ id: number, title: string, done: boolean }> }}
+ * @returns {{ nextId: number, todos: Array<{ id: number, title: string, done: boolean, due?: string }> }}
  */
 function validateStore(raw) {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
@@ -50,7 +80,8 @@ function validateStore(raw) {
       item.id < 1 ||
       typeof item.title !== 'string' ||
       item.title.trim() === '' ||
-      typeof item.done !== 'boolean'
+      typeof item.done !== 'boolean' ||
+      (item.due !== undefined && !isValidDueDate(item.due))
     ) {
       throw new Error('Mục việc trong todos.json không hợp lệ.');
     }
@@ -67,7 +98,7 @@ function validateStore(raw) {
 
 /**
  * Load store from todos.json located next to todo.js.
- * @returns {{ nextId: number, todos: Array<{ id: number, title: string, done: boolean }> }}
+ * @returns {{ nextId: number, todos: Array<{ id: number, title: string, done: boolean, due?: string }> }}
  */
 function loadStore() {
   let content;
@@ -90,7 +121,7 @@ function loadStore() {
 
 /**
  * Persist store to todos.json located next to todo.js.
- * @param {{ nextId: number, todos: Array<{ id: number, title: string, done: boolean }> }} store
+ * @param {{ nextId: number, todos: Array<{ id: number, title: string, done: boolean, due?: string }> }} store
  */
 function saveStore(store) {
   try {
@@ -130,24 +161,75 @@ function parseTitle(raw) {
 }
 
 /**
- * Handle the `add "<tên việc>"` command.
+ * Parse and validate a YYYY-MM-DD due date from a CLI argument.
+ * @param {string} raw
+ * @returns {string}
+ */
+function parseDueDate(raw) {
+  if (!isValidDueDate(raw)) {
+    fail(`Ngày hạn không hợp lệ: ${raw}. Định dạng đúng: YYYY-MM-DD.`);
+  }
+  return raw;
+}
+
+/**
+ * Parse arguments for `add "<tên việc>" [--due YYYY-MM-DD]`.
+ * @param {string[]} args
+ * @returns {{ title: string, due?: string }}
+ */
+function parseAddArgs(args) {
+  let rawTitle;
+  let due;
+  let hasDue = false;
+
+  for (let i = 0; i < args.length; i += 1) {
+    const arg = args[i];
+    if (arg === '--due') {
+      if (hasDue) {
+        fail('Chỉ được đặt một --due cho mỗi việc.');
+      }
+      if (i + 1 >= args.length) {
+        fail('Thiếu ngày hạn sau --due.');
+      }
+      i += 1;
+      due = parseDueDate(args[i]);
+      hasDue = true;
+      continue;
+    }
+
+    if (arg.startsWith('--')) {
+      fail(`Tham số không hợp lệ: ${arg}`);
+    }
+
+    if (rawTitle !== undefined) {
+      fail('Lệnh add chỉ nhận đúng 1 tên việc.');
+    }
+    rawTitle = arg;
+  }
+
+  if (rawTitle === undefined) {
+    fail('Thiếu tên việc.');
+  }
+
+  return {
+    title: parseTitle(rawTitle),
+    due,
+  };
+}
+
+/**
+ * Handle the `add "<tên việc>" [--due YYYY-MM-DD]` command.
  * @param {string[]} args
  */
 function handleAdd(args) {
-  if (args.length === 0) {
-    fail('Thiếu tên việc.');
-  }
-  if (args.length > 1) {
-    fail('Lệnh add chỉ nhận đúng 1 tên việc.');
-  }
-
-  const title = parseTitle(args[0]);
+  const { title, due } = parseAddArgs(args);
 
   const store = loadStore();
   const todo = {
     id: store.nextId,
     title,
     done: false,
+    ...(due !== undefined ? { due } : {}),
   };
   store.todos.push(todo);
   store.nextId += 1;
@@ -174,7 +256,8 @@ function handleList(args) {
   const sorted = [...store.todos].sort((a, b) => a.id - b.id);
   for (const todo of sorted) {
     const mark = todo.done ? 'x' : ' ';
-    console.log(`#${todo.id} [${mark}] ${todo.title}`);
+    const dueSuffix = todo.due !== undefined ? ` (hạn ${todo.due})` : '';
+    console.log(`#${todo.id} [${mark}] ${todo.title}${dueSuffix}`);
   }
 }
 
