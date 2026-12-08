@@ -118,6 +118,24 @@ function handleList(args) {
 }
 
 /**
+ * Parse and validate a positive integer todo ID.
+ * @param {string} rawId
+ * @returns {number}
+ */
+function parseTodoId(rawId) {
+  if (typeof rawId !== 'string' || !/^\d+$/.test(rawId)) {
+    fail('Số thứ tự việc không hợp lệ.');
+  }
+
+  const id = Number(rawId);
+  if (!Number.isSafeInteger(id) || id < 1) {
+    fail('Số thứ tự việc không hợp lệ.');
+  }
+
+  return id;
+}
+
+/**
  * Mark an existing todo item as done.
  * @param {string[]} args
  */
@@ -126,15 +144,7 @@ function handleDone(args) {
     fail('Vui lòng truyền đúng một số thứ tự việc.');
   }
 
-  const rawId = args[0];
-  if (!/^\d+$/.test(rawId)) {
-    fail('Số thứ tự việc không hợp lệ.');
-  }
-
-  const id = Number(rawId);
-  if (!Number.isSafeInteger(id) || id < 1) {
-    fail('Số thứ tự việc không hợp lệ.');
-  }
+  const id = parseTodoId(args[0]);
 
   const data = loadData();
   const item = data.items.find((entry) => entry.id === id);
@@ -150,16 +160,46 @@ function handleDone(args) {
   console.log(`Đã xong #${item.id}: ${item.title}`);
 }
 
+/**
+ * Rename an existing todo item.
+ * @param {string[]} args
+ */
+function handleRename(args) {
+  if (args.length === 0) {
+    fail('Vui lòng truyền số thứ tự việc và tên mới.');
+  }
+
+  const id = parseTodoId(args[0]);
+  const newTitle = args.slice(1).join(' ').trim();
+  if (!newTitle) {
+    fail('Tên việc không được rỗng.');
+  }
+
+  const data = loadData();
+  const item = data.items.find((entry) => entry.id === id);
+  if (!item) {
+    fail(`Không tìm thấy việc #${id}.`);
+  }
+
+  if (item.title !== newTitle) {
+    item.title = newTitle;
+    saveData(data);
+  }
+
+  console.log(`Đã đổi tên #${item.id}: ${item.title}`);
+}
+
 const COMMANDS = {
   add: handleAdd,
   list: handleList,
   done: handleDone,
+  rename: handleRename,
 };
 
 function main() {
   const [command, ...rest] = process.argv.slice(2);
   if (!command) {
-    fail('Thiếu lệnh. Dùng: add, list, hoặc done.');
+    fail('Thiếu lệnh. Dùng: add, list, done, hoặc rename.');
   }
 
   const handler = COMMANDS[command];
