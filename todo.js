@@ -320,12 +320,37 @@ function handleRename(args) {
 }
 
 /**
+ * Handle the `delete <số>` command.
+ * @param {string[]} args
+ */
+function handleDelete(args) {
+  if (args.length === 0) {
+    fail('Thiếu số việc cần xóa.');
+  }
+  if (args.length > 1) {
+    fail('Lệnh delete chỉ nhận đúng 1 số việc.');
+  }
+
+  const id = parseTaskId(args[0]);
+  const store = loadStore();
+  const index = store.todos.findIndex((item) => item.id === id);
+  if (index === -1) {
+    fail(`Không tìm thấy việc #${id}.`);
+  }
+
+  const [deleted] = store.todos.splice(index, 1);
+  saveStore(store);
+
+  console.log(`Đã xóa #${deleted.id}: ${deleted.title}`);
+}
+
+/**
  * CLI entry point.
  */
 function main() {
   const [command, ...args] = process.argv.slice(2);
   if (!command) {
-    fail('Thiếu lệnh. Hãy dùng: add, list, done hoặc rename.');
+    fail('Thiếu lệnh. Hãy dùng: add, list, done, rename hoặc delete.');
   }
 
   switch (command) {
@@ -341,8 +366,11 @@ function main() {
     case 'rename':
       handleRename(args);
       break;
+    case 'delete':
+      handleDelete(args);
+      break;
     default:
-      fail(`Lệnh không hợp lệ: ${command}. Hãy dùng: add, list, done hoặc rename.`);
+      fail(`Lệnh không hợp lệ: ${command}. Hãy dùng: add, list, done, rename hoặc delete.`);
   }
 }
 
