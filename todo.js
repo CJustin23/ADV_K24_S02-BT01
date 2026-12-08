@@ -16,8 +16,36 @@ function fail(message) {
 }
 
 /**
+ * Validate a due date string in strict YYYY-MM-DD format.
+ * @param {string} value
+ * @returns {boolean}
+ */
+function isValidDueDate(value) {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+    return false;
+  }
+
+  const [yearStr, monthStr, dayStr] = value.split('-');
+  const year = Number(yearStr);
+  const month = Number(monthStr);
+  const day = Number(dayStr);
+
+  if (month < 1 || month > 12 || day < 1 || day > 31) {
+    return false;
+  }
+
+  const date = new Date(Date.UTC(year, month - 1, day));
+  date.setUTCFullYear(year);
+  return (
+    date.getUTCFullYear() === year &&
+    date.getUTCMonth() === month - 1 &&
+    date.getUTCDate() === day
+  );
+}
+
+/**
  * Load todo data from todos.json without creating the file if it does not exist.
- * @returns {{ nextId: number, items: Array<{ id: number, title: string, done: boolean }> }}
+ * @returns {{ nextId: number, items: Array<{ id: number, title: string, done: boolean, due?: string }> }}
  */
 function loadData() {
   if (!fs.existsSync(DATA_FILE)) {
@@ -47,11 +75,22 @@ function loadData() {
     ) {
       throw new Error('Dữ liệu việc cần làm trong todos.json không hợp lệ.');
     }
-    return {
+    if (
+      item.due !== undefined &&
+      item.due !== null &&
+      !isValidDueDate(item.due)
+    ) {
+      throw new Error('Dữ liệu việc cần làm trong todos.json không hợp lệ.');
+    }
+    const normalized = {
       id: item.id,
       title: item.title,
       done: Boolean(item.done),
     };
+    if (typeof item.due === 'string') {
+      normalized.due = item.due;
+    }
+    return normalized;
   });
 
   const maxId = items.reduce((max, item) => Math.max(max, item.id), 0);
@@ -70,10 +109,54 @@ function loadData() {
 
 /**
  * Persist todo data to todos.json.
- * @param {{ nextId: number, items: Array<{ id: number, title: string, done: boolean }> }} data
+ * @param {{ nextId: number, items: Array<{ id: number, title: string, done: boolean, due?: string }> }} data
  */
 function saveData(data) {
   fs.writeFileSync(DATA_FILE, JSON.stringify(data, null, 2) + '\n', 'utf8');
+}
+
+/**
+ * Parse title and optional --due date from `add` arguments.
+ * @param {string[]} args
+ * @returns {{ title: string, due: string | null }}
+ */
+function parseAddArgs(args) {
+  const titleParts = [];
+  let due = null;
+
+  for (let i = 0; i < args.length; i += 1) {
+    const arg = args[i];
+
+    if (arg === '--due' || arg.startsWith('--due=')) {
+      if (due !== null) {
+        fail('Chỉ được truyền một hạn (--due).');
+      }
+      let candidate;
+      if (arg === '--due') {
+        if (i + 1 >= args.length) {
+          fail('Thiếu ngày hạn sau --due.');
+        }
+        i += 1;
+        candidate = args[i];
+      } else {
+        candidate = arg.slice('--due='.length);
+      }
+      if (!isValidDueDate(candidate)) {
+        fail('Ngày hạn không hợp lệ. Dùng định dạng YYYY-MM-DD.');
+      }
+      due = candidate;
+      continue;
+    }
+
+    titleParts.push(arg);
+  }
+
+  const title = titleParts.join(' ').trim();
+  if (!title) {
+    fail('Tên việc không được rỗng.');
+  }
+
+  return { title, due };
 }
 
 /**
@@ -81,14 +164,15 @@ function saveData(data) {
  * @param {string[]} args
  */
 function handleAdd(args) {
-  const title = args.join(' ').trim();
-  if (!title) {
-    fail('Tên việc không được rỗng.');
-  }
+  const { title, due } = parseAddArgs(args);
 
   const data = loadData();
   const id = data.nextId;
-  data.items.push({ id, title, done: false });
+  const item = { id, title, done: false };
+  if (due !== null) {
+    item.due = due;
+  }
+  data.items.push(item);
   data.nextId = id + 1;
   saveData(data);
 
@@ -113,7 +197,8 @@ function handleList(args) {
   const sorted = [...data.items].sort((a, b) => a.id - b.id);
   for (const item of sorted) {
     const mark = item.done ? 'x' : ' ';
-    console.log(`#${item.id} [${mark}] ${item.title}`);
+    const dueSuffix = item.due ? ` (hạn ${item.due})` : '';
+    console.log(`#${item.id} [${mark}] ${item.title}${dueSuffix}`);
   }
 }
 
