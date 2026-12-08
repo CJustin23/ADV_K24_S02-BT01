@@ -16,7 +16,7 @@ Cột "Bằng chứng" chép lệnh đã chạy (trong dấu backtick) và kết
 | Lần giao việc | Điều thấy | Bằng chứng: lệnh và kết quả | Xử lý |
 |---|---|---|---|
 | 0 | Không thấy chỗ hỏng. Kế hoạch đã bắt trước khi viết mã: chốt dùng `path.join(__dirname, 'todos.json')`, lưu `nextId` không tái sử dụng, chặn tên chỉ gồm khoảng trắng, xác nhận `done` idempotent và kênh lỗi `stderr` | `git status --short`: chỉ có `?? todo.js`; `node todo.js done 9`: mã thoát 1 (`Không tìm thấy việc #9.`); `node ../starter/kiem_thu/chay.js 0`: `# tests 8`, `# pass 8`, `# fail 0` | Giữ: đúng toàn bộ 8/8 test theo hợp đồng ngay lần đầu sau khi duyệt kế hoạch |
-| 1 | ... | ... | ... |
+| 1 | Không thấy chỗ hỏng. Kế hoạch đã bắt trước khi sửa mã: dùng chung `parseTitle` chặn tên rỗng/chỉ khoảng trắng, kiểm tra `parseTaskId`, giữ nguyên `id` và trạng thái `done`, không tạo `todos.json` khi lỗi | `git diff --stat`: `todo.js` (50 thêm, 6 xóa); `node todo.js rename 1 "Đặt phòng họp tầng 3"` và `rename 2` chạy đúng, giữ `[x]`; `node ../starter/kiem_thu/chay.js 1`: `# tests 12`, `# pass 12`, `# fail 0` | Giữ: đúng 12/12 test, phạm vi thay đổi khớp kế hoạch đã duyệt |
 | 2 | ... | ... | ... |
 | 3 | ... | ... | ... |
 
@@ -27,6 +27,6 @@ Ghi ngay khi agent báo xong, trước khi sửa gì.
 | Lần | Tệp bị đổi (`git status --short`) | Test ngay sau khi agent xong (`# pass` / `# tests`) | Test sau khi xử lý | Số lượt gửi cho agent | Số lần quay lui |
 |---|---|---|---|---|---|
 | 0 | 1 (`todo.js`) | 8 / 8 | 8 / 8 | 1 | 0 |
-| 1 | ... | ... | ... | ... | ... |
+| 1 | 1 (`todo.js`) | 12 / 12 | 12 / 12 | 1 | 0 |
 | 2 | ... | ... | ... | ... | ... |
 | 3 | ... | ... | ... | ... | ... |
