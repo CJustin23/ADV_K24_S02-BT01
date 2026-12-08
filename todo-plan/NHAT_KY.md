@@ -1,12 +1,12 @@
-# Nhật ký chỗ hỏng: app Todo làm bằng vibe coding
+# Nhật ký chỗ hỏng: app Todo làm bằng plan mode
 
-Mức AI: AI-2 (làm cùng Claude Code, ghi nhật ký).
+Mức AI: AI-2 (làm cùng Claude Code ở chế độ plan mode, ghi nhật ký).
 
-- Họ tên: ...
-- Lớp: ...
-- Bản Claude Code (`claude --version`): ...
-- Chế độ đã dùng: ...
-- Ngày làm: ...
+- Họ tên: [Điền họ tên của bạn]
+- Lớp: [Điền lớp của bạn]
+- Bản Claude Code (`claude --version`): 2.1.337 (Claude Code)
+- Chế độ đã dùng: plan mode on (duyệt kế hoạch -> manual mode on)
+- Ngày làm: 08/12/2026
 
 ## 1. Nhật ký
 
@@ -15,7 +15,7 @@ Cột "Bằng chứng" chép lệnh đã chạy (trong dấu backtick) và kết
 
 | Lần giao việc | Điều thấy | Bằng chứng: lệnh và kết quả | Xử lý |
 |---|---|---|---|
-| 0 | ... | ... | ... |
+| 0 | Không thấy chỗ hỏng. Kế hoạch đã bắt trước khi viết mã: chốt dùng `path.join(__dirname, 'todos.json')`, lưu `nextId` không tái sử dụng, chặn tên chỉ gồm khoảng trắng, xác nhận `done` idempotent và kênh lỗi `stderr` | `git status --short`: chỉ có `?? todo.js`; `node todo.js done 9`: mã thoát 1 (`Không tìm thấy việc #9.`); `node ../starter/kiem_thu/chay.js 0`: `# tests 8`, `# pass 8`, `# fail 0` | Giữ: đúng toàn bộ 8/8 test theo hợp đồng ngay lần đầu sau khi duyệt kế hoạch |
 | 1 | ... | ... | ... |
 | 2 | ... | ... | ... |
 | 3 | ... | ... | ... |
@@ -26,7 +26,7 @@ Ghi ngay khi agent báo xong, trước khi sửa gì.
 
 | Lần | Tệp bị đổi (`git status --short`) | Test ngay sau khi agent xong (`# pass` / `# tests`) | Test sau khi xử lý | Số lượt gửi cho agent | Số lần quay lui |
 |---|---|---|---|---|---|
-| 0 | ... | ... | ... | ... | ... |
+| 0 | 1 (`todo.js`) | 8 / 8 | 8 / 8 | 1 | 0 |
 | 1 | ... | ... | ... | ... | ... |
 | 2 | ... | ... | ... | ... | ... |
 | 3 | ... | ... | ... | ... | ... |
